@@ -42,6 +42,24 @@ The companion appears above the bottom Dock on your primary display. The dinosau
 
 To open sessions by clicking their tiles, enable **Remote Control** in Rex. Status monitoring does not require the companion to enable or change that setting.
 
+### Start and stop with Rex
+
+```sh
+./scripts/install-rex-watcher.sh
+```
+
+This builds and installs a local copy and a per-user macOS LaunchAgent. A small background watcher starts at login, opens the companion when Rex launches, and closes it when Rex quits. If Rex is already open, the companion starts immediately. Closing a Rex window without quitting the app does not stop it.
+
+Manually quitting the companion keeps it closed until you quit and reopen Rex. The watcher never launches or terminates Rex itself. Rerun the installer after pulling updates to refresh the installed copy.
+
+To remove automatic following:
+
+```sh
+./scripts/uninstall-rex-watcher.sh
+```
+
+The uninstaller stops the managed companion and removes the LaunchAgent. Session preferences are preserved.
+
 ## How it works
 
 | Indicator | Meaning |
@@ -85,7 +103,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the project structure and development
 
 ## Current scope
 
-Rex Dock is an early source-built macOS app. It is not distributed as a signed installer and does not start automatically at login.
+Rex Dock is an early source-built macOS app. It is not distributed as a signed installer. Automatic launch is opt-in through the watcher installer above.
 
 - Connects to the local Rex server only.
 - Uses reported agent status; it does not infer activity from terminal text, CPU usage, or typing.
