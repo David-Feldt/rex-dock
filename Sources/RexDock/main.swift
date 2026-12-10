@@ -52,24 +52,23 @@ struct SessionBadge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Text("\(session.number)")
-            .font(.system(size: 9, weight: .bold, design: .monospaced))
-            .foregroundStyle(.black.opacity(0.85))
-            .frame(width: 16, height: 16)
-            .background(session.color, in: RoundedRectangle(cornerRadius: 3))
-            .overlay {
-                if session.phase == .running {
-                    TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion || !connected)) { tick in
-                        RoundedRectangle(cornerRadius: 4).trim(from: 0, to: 0.65)
-                            .stroke(.white, lineWidth: 1.5)
-                            .rotationEffect(.degrees(reduceMotion ? 0 : tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.2) * 300))
-                            .frame(width: 18, height: 18)
-                    }
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: session.phase != .running || reduceMotion || !connected)) { tick in
+            let active = session.phase == .running && connected && !reduceMotion
+            let wave = active ? (1 - cos(tick.date.timeIntervalSinceReferenceDate * 2 * .pi / 1.6)) / 2 : 0
+            Text("\(session.letter)")
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(.black.opacity(0.85))
+                .frame(width: 16, height: 16)
+                .background(session.color, in: RoundedRectangle(cornerRadius: 3))
+                .opacity(1 - wave * 0.52)
+                .scaleEffect(1 - wave * 0.06)
+                .overlay {
+                    if session.needsAttention { Text("!").bold().offset(x: 7, y: -6).foregroundStyle(.white) }
+                    if session.phase == .unknown { Text("?").font(.system(size: 7)).offset(x: 6, y: -6).foregroundStyle(.white) }
                 }
-                if session.needsAttention { Text("!").bold().offset(x: 7, y: -6).foregroundStyle(.white) }
-                if session.phase == .unknown { Text("?").font(.system(size: 7)).offset(x: 6, y: -6).foregroundStyle(.white) }
-            }
+        }
     }
+
 }
 
 struct SessionRow: View {
@@ -88,7 +87,7 @@ struct SessionRow: View {
                 .buttonStyle(.plain)
                 .disabled(!store.connected || store.opening != nil || carrying == session.id)
                 .opacity(carrying == session.id ? 0 : 1)
-                .help("\(session.number) · \(session.name) · \(session.summary)")
+                .help("\(session.letter) · \(session.name) · \(session.summary)")
             }
             if tiles.isEmpty {
                 RoundedRectangle(cornerRadius: 3).stroke(.white.opacity(0.3), lineWidth: 1).frame(width: 16, height: 16)
@@ -116,7 +115,7 @@ struct SessionRow: View {
                                 HStack(spacing: 10) {
                                     SessionBadge(session: session, connected: store.connected)
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text("\(session.number) · \(session.name)").font(.system(size: 12, weight: .semibold))
+                                        Text("\(session.letter) · \(session.name)").font(.system(size: 12, weight: .semibold))
                                         Text(session.summary.isEmpty ? "No agent status reported" : session.summary)
                                             .font(.system(size: 10)).foregroundStyle(.secondary)
                                     }
@@ -143,6 +142,8 @@ struct SessionRow: View {
 struct CompanionView: View {
     @ObservedObject var store: SessionStore
     @StateObject private var movement = DockMovement()
+    var onWidthChange: (CGFloat) -> Void = { _ in }
+    private var layoutWidth: CGFloat { DockLayout.width(sessions: store.sessions, placements: movement.placements) }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var signature: [String] {
@@ -164,21 +165,21 @@ struct CompanionView: View {
                             lineWidth: 0.5
                         )
                 }
-                .frame(width: DockLayout.width(count: store.sessions.count) - 2, height: 23)
+                .frame(width: layoutWidth - 2, height: 23)
                 .offset(x: 1)
                 .allowsHitTesting(false)
             ForEach(DockSection.allCases, id: \.self) { section in
-                HStack(spacing: 3) {
+                HStack(spacing: 6) {
                     if section != .idle { Rectangle().fill(.white.opacity(0.3)).frame(width: 1, height: 11) }
                     Text(section.title).font(.system(size: 8, weight: .medium))
                 }
-                .offset(x: CGFloat(section.rawValue) * DockLayout.sectionWidth(count: store.sessions.count) + 2, y: -3)
+                .offset(x: DockLayout.start(section, sessions: store.sessions, placements: movement.placements) + 4, y: -3)
                 .allowsHitTesting(false)
             }
             ForEach(DockSection.allCases, id: \.self) { section in
                 let tiles = store.sessions.filter { movement.placements[$0.id] == section }
                 SessionRow(tiles: tiles, section: section, carrying: movement.carrying, store: store)
-                .offset(x: CGFloat(section.rawValue) * DockLayout.sectionWidth(count: store.sessions.count) + 44, y: -1)
+                .offset(x: DockLayout.start(section, sessions: store.sessions, placements: movement.placements) + DockLayout.labelWidth(section), y: -1)
                 .help("\(section.title): \(tiles.count) sessions. Click to choose a session; all split panes are included.")
             }
             TimelineView(.animation(minimumInterval: 1.0 / 20, paused: (!movement.travelling && !store.sessions.contains(where: \.needsAttention)) || reduceMotion || !store.connected)) { timeline in
@@ -195,12 +196,13 @@ struct CompanionView: View {
             .offset(x: movement.dinosaurX)
             .allowsHitTesting(false)
         }
-        .frame(width: DockLayout.width(count: store.sessions.count), height: 28, alignment: .bottomLeading)
+        .frame(width: layoutWidth, height: 28, alignment: .bottomLeading)
         .foregroundStyle(.white)
         .opacity(store.connected ? 1 : 0.5)
         .shadow(color: .black.opacity(0.6), radius: 1, y: 0)
         .help(store.connectionMessage)
         .onChange(of: signature, initial: true) { _, _ in movement.update(store.sessions, reduceMotion: reduceMotion) }
+        .onChange(of: layoutWidth, initial: true) { _, width in onWidthChange(width) }
         .onDisappear { movement.stop() }
     }
 }
@@ -216,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: DockLayout.width(count: 0), height: 28),
+            contentRect: NSRect(x: 0, y: 0, width: DockLayout.width(sessions: []), height: 28),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false
         )
@@ -228,7 +230,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.isMovableByWindowBackground = false
         panel.isMovable = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.contentView = NSHostingView(rootView: CompanionView(store: store))
+        panel.contentView = NSHostingView(rootView: CompanionView(store: store, onWidthChange: { [weak self] width in
+            self?.panel.setContentSize(NSSize(width: width, height: 28))
+            self?.positionPanel()
+        }))
         positionPanel()
         panel.orderFrontRegardless()
 
@@ -250,8 +255,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 print("Live companion: \(summary)")
                 self.lastSummary = summary
             }
-            let width = DockLayout.width(count: self.store.sessions.count)
-            self.panel.setContentSize(NSSize(width: width, height: 28))
             self.positionPanel()
         }
         store.start()

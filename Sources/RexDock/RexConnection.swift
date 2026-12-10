@@ -103,6 +103,16 @@ struct SessionTile: Identifiable {
     var phase: SessionPhase
     var needsAttention: Bool
     var summary: String
+    var letter: String {
+        var value = number
+        var result = ""
+        while value > 0 {
+            value -= 1
+            result = String(UnicodeScalar(65 + value % 26)!) + result
+            value /= 26
+        }
+        return result
+    }
     var color: Color { Color(hue: (Double(number - 1) * 0.61803398875 + 0.48).truncatingRemainder(dividingBy: 1), saturation: 0.28, brightness: 0.98) }
 }
 

@@ -10,19 +10,34 @@ enum DockSection: Int, CaseIterable {
 }
 
 enum DockLayout {
-    static func sectionWidth(count: Int) -> CGFloat { max(110, 44 + CGFloat(min(count, 6)) * 22 + (count > 6 ? 28 : 0) + 24) }
-    static func width(count: Int) -> CGFloat { sectionWidth(count: count) * 2 }
+    static let sidePadding: CGFloat = 8
+    static func labelWidth(_ section: DockSection) -> CGFloat { section == .idle ? 28 : 48 }
+    static func members(_ section: DockSection, sessions: [SessionTile], placements: [String: DockSection]) -> [SessionTile] {
+        sessions.filter { (placements[$0.id] ?? DockSection.destination(for: $0)) == section }
+    }
+    static func sectionWidth(_ section: DockSection, sessions: [SessionTile], placements: [String: DockSection]) -> CGFloat {
+        let count = members(section, sessions: sessions, placements: placements).count
+        return labelWidth(section) + CGFloat(max(1, min(count, 6))) * 22 - 6 + (count > 6 ? 28 : 0) + 10
+    }
+    static func start(_ section: DockSection, sessions: [SessionTile], placements: [String: DockSection]) -> CGFloat {
+        sidePadding + (section == .idle ? 0 : sectionWidth(.idle, sessions: sessions, placements: placements))
+    }
+    static func width(sessions: [SessionTile], placements: [String: DockSection] = [:]) -> CGFloat {
+        sectionWidth(.idle, sessions: sessions, placements: placements) + sectionWidth(.running, sessions: sessions, placements: placements) + 26 + sidePadding * 2
+    }
     static func tileX(_ id: String, in section: DockSection, placements: [String: DockSection], sessions: [SessionTile]) -> CGFloat {
-        let peers = sessions.filter { $0.id == id || placements[$0.id] == section }.sorted { $0.number < $1.number }
+        var destination = placements
+        destination[id] = section
+        let peers = members(section, sessions: sessions, placements: destination).sorted { $0.number < $1.number }
         let index = min(peers.firstIndex { $0.id == id } ?? 0, 6)
-        return CGFloat(section.rawValue) * sectionWidth(count: sessions.count) + 44 + CGFloat(index) * 22
+        return start(section, sessions: sessions, placements: destination) + labelWidth(section) + CGFloat(index) * 22
     }
 }
 
 @MainActor
 final class DockMovement: ObservableObject {
     @Published var placements: [String: DockSection] = [:]
-    @Published var dinosaurX: CGFloat = 0
+    @Published var dinosaurX: CGFloat = DockLayout.sidePadding
     @Published var carrying: String?
     @Published var travelling = false
     private var sessions: [SessionTile] = []
@@ -48,7 +63,7 @@ final class DockMovement: ObservableObject {
                 // New sessions are collected at the left entrance; existing ones are picked up in place.
                 let sourceX = self.placements[tile.id].map {
                     DockLayout.tileX(tile.id, in: $0, placements: self.placements, sessions: self.sessions) - 21
-                } ?? 0
+                } ?? DockLayout.sidePadding
                 withAnimation(.linear(duration: 0.35)) { self.dinosaurX = sourceX }
                 do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
                 guard self.sessions.contains(where: { $0.id == tile.id }) else { continue }
@@ -63,11 +78,9 @@ final class DockMovement: ObservableObject {
                 self.carrying = nil
                 // A status change during the trip is picked up on the next iteration.
             }
-            // Rest in the clear space at the end of the last visited section.
-            let sectionWidth = DockLayout.sectionWidth(count: self.sessions.count)
-            let section = min(1, max(0, Int(self.dinosaurX / sectionWidth)))
+            // Park at the end, leaving no empty dinosaur slot in the Idle section.
             withAnimation(.easeOut(duration: 0.25)) {
-                self.dinosaurX = CGFloat(section + 1) * sectionWidth - 22
+                self.dinosaurX = DockLayout.width(sessions: self.sessions, placements: self.placements) - 23 - DockLayout.sidePadding
             }
             self.travelling = false
             self.task = nil

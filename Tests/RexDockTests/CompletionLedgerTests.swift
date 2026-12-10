@@ -26,7 +26,22 @@ final class AgentActivityTests: XCTestCase {
         XCTAssertEqual(AgentActivity.phase(for: session(["blocked", "done"])), .attention)
         XCTAssertEqual(AgentActivity.phase(for: session([])), .unknown)
     }
+    func tile(_ number: Int, _ phase: SessionPhase = .running) -> SessionTile {
+        SessionTile(id: "s\(number)", number: number, name: "Test", phase: phase, needsAttention: false, summary: "")
+    }
     func testRowsStopExpandingAtOverflow() {
-        XCTAssertEqual(DockLayout.width(count: 20), DockLayout.width(count: 200))
+        XCTAssertEqual(DockLayout.width(sessions: (1...20).map { tile($0) }), DockLayout.width(sessions: (1...200).map { tile($0) }))
+    }
+    func testIdleSpacingDependsOnlyOnIdleTiles() {
+        let few = [tile(1, .idle), tile(2)]
+        let many = [tile(1, .idle)] + (2...12).map { tile($0) }
+        XCTAssertEqual(DockLayout.sectionWidth(.idle, sessions: few, placements: [:]), DockLayout.sectionWidth(.idle, sessions: many, placements: [:]))
+        XCTAssertEqual(DockLayout.sectionWidth(.idle, sessions: few, placements: [:]), 54)
+    }
+    func testStableAlphabeticLabels() {
+        XCTAssertEqual(tile(1).letter, "A")
+        XCTAssertEqual(tile(26).letter, "Z")
+        XCTAssertEqual(tile(27).letter, "AA")
+        XCTAssertEqual(tile(52).letter, "AZ")
     }
 }
