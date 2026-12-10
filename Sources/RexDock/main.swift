@@ -214,9 +214,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem!
     private var lastSummary = ""
     private var positionTimer: Timer?
+    private var terminationSource: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        // A managed quit must stop event-stream children before the app exits.
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { NSApp.terminate(nil) }
+        source.resume()
+        terminationSource = source
         panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: DockLayout.width(sessions: []), height: 28),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -299,6 +306,6 @@ if CommandLine.arguments.contains("--check") {
 }
 
 let app = NSApplication.shared
-let delegate = AppDelegate()
+let delegate: any NSApplicationDelegate = CommandLine.arguments.contains("--watch-rex") ? RexAppWatcher() : AppDelegate()
 app.delegate = delegate
 app.run()

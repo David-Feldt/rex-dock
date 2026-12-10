@@ -25,6 +25,8 @@ swift run RexDock --check
 | `Sources/RexDock/main.swift` | SwiftUI views, dinosaur drawing, AppKit panel, and display anchoring |
 | `Sources/RexDock/RexConnection.swift` | Official CLI adapter, activity aggregation, and persistent session labels |
 | `Sources/RexDock/RexEvents.swift` | Program-status event subscriptions |
+| `Sources/RexDock/RexAppWatcher.swift` | Rex app lifecycle watcher and owned companion process |
+| `scripts/` | Per-user watcher installation and removal |
 | `Sources/RexDock/DockMovement.swift` | Section layout and movement between activity groups |
 | `Tests/RexDockTests/` | Activity and layout tests |
 | `previews/` | Standalone animation explorations; not the production UI |
@@ -39,3 +41,9 @@ swift run RexDock --check
 Use the supported Rex CLI/API with explicit session, block, and client targets. Do not scrape terminal contents or infer agent activity from process resource usage. Do not change Rex permissions or settings automatically.
 
 Keep pull requests focused. Describe the user-visible behavior and how you verified it.
+
+## Lifecycle integration
+
+The optional LaunchAgent runs the installed executable with `--watch-rex` from `~/Library/Application Support/RexDock/bin/`. It observes workspace launch/termination notifications and reconciles every five seconds. The watcher launches the same executable with `--managed` only while the Rex app is open. SIGTERM routes through normal app shutdown so event-stream children are stopped.
+
+Lifecycle tests use an isolated child process rather than quitting a real Rex instance. Installation state is inspectable with `launchctl print gui/$(id -u)/local.rexdock.watch-rex`. Logs are in `~/Library/Logs/RexDock/watcher.log`.
