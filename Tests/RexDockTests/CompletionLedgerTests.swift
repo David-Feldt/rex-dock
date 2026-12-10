@@ -3,7 +3,7 @@ import XCTest
 
 final class AgentActivityTests: XCTestCase {
     func session(_ states: [String]) -> LiveSession {
-        LiveSession(id: "session:test", label: "Test", states: states, completions: [])
+        LiveSession(id: "block:test", sessionID: "session:test", label: "Test", states: states, completions: [])
     }
     func testCodexStatusEventAndAgentFiltering() throws {
         let json = #"{"type":"session_event","payload":{"session_id":"session:test","event":{"type":"block_event","payload":{"block_id":"block:test","name":"program_status_changed","payload":{"record":{"state":"working","app":"codex","updated_at":"2026-12-09T19:00:00Z"}}}}}}"#
@@ -18,9 +18,23 @@ final class AgentActivityTests: XCTestCase {
         XCTAssertEqual(AgentActivity.phase(for: session(["done", "idle"])), .idle)
         XCTAssertEqual(AgentActivity.phase(for: session(["error"])), .idle)
     }
-    func testOneWorkingSplitKeepsSessionRunning() {
+    func testOneWorkingAgentKeepsPaneRunning() {
         XCTAssertEqual(AgentActivity.phase(for: session(["done", "working"])), .running)
         XCTAssertEqual(AgentActivity.phase(for: session(["blocked", "working"])), .running)
+    }
+    func testSplitsHaveIndependentIdentityAndActivity() {
+        let parent = RexSession(session_id: "session:test", label: "Project")
+        let working = RexRecord(id: nil, state: "working", updated_at: "now", app: "codex", effective_app: nil)
+        let blocked = RexRecord(id: nil, state: "blocked", updated_at: "now", app: "claude", effective_app: nil)
+        let left = RexConnection.pane(session: parent, block: RexBlock(block_id: "block:left", creator_name: "com.superlogical.terminal", label: "Left"), records: [working])
+        let right = RexConnection.pane(session: parent, block: RexBlock(block_id: "block:right", creator_name: "com.superlogical.terminal", label: "Right"), records: [blocked])
+        XCTAssertNotEqual(left.id, right.id)
+        XCTAssertEqual(left.sessionID, right.sessionID)
+        XCTAssertEqual(AgentActivity.phase(for: left), .running)
+        XCTAssertEqual(AgentActivity.phase(for: right), .attention)
+        let moved = RexConnection.pane(session: RexSession(session_id: "session:other", label: "Other"), block: RexBlock(block_id: left.id, creator_name: "com.superlogical.terminal", label: "Left"), records: [])
+        XCTAssertEqual(moved.id, left.id)
+        XCTAssertEqual(AgentActivity.phase(for: moved), .unknown)
     }
     func testBlockedAndUnsupportedRemainDistinct() {
         XCTAssertEqual(AgentActivity.phase(for: session(["blocked", "done"])), .attention)

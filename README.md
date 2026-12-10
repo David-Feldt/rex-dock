@@ -12,13 +12,13 @@ A native macOS companion for Claude Code and Codex sessions in Rex.
   <img src="docs/images/overview.svg" alt="Illustrated overview of Rex Dock: pastel session tiles grouped into Idle and Running beside a small dinosaur" width="100%">
 </p>
 
-Rex Dock keeps agent activity visible in a compact glass bar above your Dock. Each Rex session has a persistent letter and color. A small dinosaur moves its tile when work starts or finishes.
+Rex Dock keeps agent activity visible in a compact glass bar above your Dock. Each terminal pane has a persistent letter and color. A small dinosaur moves its tile when work starts or finishes.
 
 ### At a glance
 
 - **Live activity.** Claude Code and Codex status events update the companion, with periodic reconciliation after changes or reconnects.
-- **Stable session identity.** Letters and colors survive restarts. Click a tile to open its session.
-- **Split-aware.** Activity from every terminal pane and tab is combined into one session tile.
+- **Stable pane identity.** Letters and colors survive restarts. Click a tile to focus its terminal pane.
+- **Split-aware.** Each terminal split and tab has its own tile and independent activity.
 - **Minimal footprint.** A 28-point bar, subtle pulse animation, overflow controls, and support for Reduce Motion.
 
 ## Getting started
@@ -64,17 +64,17 @@ The uninstaller stops the managed companion and removes the LaunchAgent. Session
 
 | Indicator | Meaning |
 | --- | --- |
-| **Idle** | No supported agent in the session reports active work. |
-| **Running** | At least one Claude or Codex pane is working. Its tile gently pulses. |
+| **Idle** | No supported agent in the pane reports active work. |
+| **Running** | At least one Claude or Codex agent in the pane is working. Its tile gently pulses. |
 | **!** | A pane needs input or approval. The dinosaur dances to draw attention. |
 | **?** | No supported agent status is available. |
-| **+N** | Additional sessions are available in the overflow list. |
+| **+N** | Additional panes are available in the overflow list. |
 
-Click a tile to open the session; hover to see its name and reported activity. Each section shows up to six tiles before using overflow.
+Click a tile to focus its terminal pane; hover to see its name and reported activity. Each section shows up to six tiles before using overflow.
 
-A session with both working and blocked panes stays in **Running** with a **!** marker. Completed turns return to **Idle**. The companion tracks activity, not whether you have read a result.
+A pane with both working and blocked agents stays in **Running** with a **!** marker. Completed turns return to **Idle**. The companion tracks activity, not whether you have read a result.
 
-Session letters are derived from saved Rex session IDs: **A–Z**, then **AA**, **AB**, and so on. Removing a session does not renumber the others.
+Pane letters are derived from saved Rex block IDs: **A–Z**, then **AA**, **AB**, and so on. Removing a pane does not renumber the others.
 
 <details>
 <summary>View a screenshot of the running app</summary>
@@ -95,7 +95,7 @@ swift test
 swift run RexDock --check
 ```
 
-`--check` prints live session states without opening the UI. Tests cover agent-event decoding, split-pane aggregation, stable labels, and layout bounds.
+`--check` prints live pane states without opening the UI. Tests cover agent-event decoding, independent split-pane activity, stable labels, and layout bounds.
 
 The app uses SwiftUI inside a transparent AppKit panel. It subscribes to the official local Rex CLI’s program-status events and refreshes its snapshot every two seconds. No third-party Swift packages are required.
 

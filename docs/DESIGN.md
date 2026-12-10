@@ -59,3 +59,8 @@ Event streaming, bounded history retention, and comprehensive Dock/multi-display
 Supersedes earlier unseen/acknowledgement proposals. The companion now has only Idle and Running stacks, fixed at 220 × 28 points total. Each stack displays up to three layered session tiles and its total count, with a menu exposing all sessions. Tiles retain their session numbers and colors, and the dinosaur carries them between stacks.
 
 Every split pane is read independently, then aggregated per session: any working agent means Running; otherwise Idle. Blocked agents retain an independent needs-input marker and trigger dancing. Missing reports remain unknown (`?`). No inference of having read a result is made. Current Rex client inspection does not expose a reliable active visible session, so automatic seen tracking was removed. Session selection opens the session, not a particular split.
+
+
+## Per-terminal tiles
+
+Supersedes session aggregation above. Each terminal block now has its own persistent letter, color, activity, and attention marker. Identity follows the block ID even when it moves between sessions. Pane numbers use a separate preference key from the former session numbers. Event subscriptions remain shared per session. Clicking a tile selects its parent session and focuses the exact terminal block. Overflow counts and tooltips refer to panes.

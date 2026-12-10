@@ -97,14 +97,14 @@ struct SessionRow: View {
                     .font(.system(size: 9, weight: .semibold, design: .monospaced))
                     .buttonStyle(.plain)
                     .foregroundStyle(.white)
-                    .help("Show all \(tiles.count) sessions")
+                    .help("Show all \(tiles.count) panes")
             }
         }
         .frame(height: 22, alignment: .bottom)
         .popover(isPresented: $expanded, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("\(section.title) · \(tiles.count) sessions").font(.headline)
-                if tiles.isEmpty { Text("No sessions").foregroundStyle(.secondary) }
+                Text("\(section.title) · \(tiles.count) panes").font(.headline)
+                if tiles.isEmpty { Text("No panes").foregroundStyle(.secondary) }
                 ScrollView {
                     VStack(spacing: 4) {
                         ForEach(tiles) { session in
@@ -180,7 +180,7 @@ struct CompanionView: View {
                 let tiles = store.sessions.filter { movement.placements[$0.id] == section }
                 SessionRow(tiles: tiles, section: section, carrying: movement.carrying, store: store)
                 .offset(x: DockLayout.start(section, sessions: store.sessions, placements: movement.placements) + DockLayout.labelWidth(section), y: -1)
-                .help("\(section.title): \(tiles.count) sessions. Click to choose a session; all split panes are included.")
+                .help("\(section.title): \(tiles.count) panes. Click to focus a terminal pane.")
             }
             TimelineView(.animation(minimumInterval: 1.0 / 20, paused: (!movement.travelling && !store.sessions.contains(where: \.needsAttention)) || reduceMotion || !store.connected)) { timeline in
                 let active = store.connected && (movement.travelling || store.sessions.contains(where: \.needsAttention)) && !reduceMotion
@@ -246,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.title = "🦖"
-        statusItem.button?.toolTip = "Rex Dock — live sessions"
+        statusItem.button?.toolTip = "Rex Dock — live panes"
         let menu = NSMenu()
         menu.addItem(withTitle: "Show Dinosaur", action: #selector(showPanel), keyEquivalent: "")
         
@@ -295,7 +295,7 @@ if CommandLine.arguments.contains("--check") {
             for session in sessions {
                 print("\(session.label): \(session.states.joined(separator: ", ")); completions=\(session.completions.count)")
             }
-            print("Connected: \(sessions.count) live sessions")
+            print("Connected: \(sessions.count) live panes")
             exit(0)
         } catch {
             print("Rex connection failed: \(error.localizedDescription)")
